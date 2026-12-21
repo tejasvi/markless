@@ -3,7 +3,7 @@
 	"publisher": "tejasvi",
 	"displayName": "Markless",
 	"description": "Inline markdown preview.  Vim mode and WYSIWYG mermaid, latex and image rendering.",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"engines": {
 		"vscode": "^1.82.0"
 	},
@@ -124,7 +124,10 @@
 					"markless.inlineCodeStyle": {
 						"description": "Style of inline code: a 3D outset border, or a flat background in the theme's code block color (`textCodeBlock.background`)",
 						"type": "string",
-						"enum": ["outset", "flat"],
+						"enum": [
+							"outset",
+							"flat"
+						],
 						"default": "outset"
 					},
 					"markless.codeBlock": {
