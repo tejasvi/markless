@@ -74,6 +74,8 @@ Paths are relative to the markdown file, or to the workspace folder when they st
 
 ![](assets/inline-code.jpg)
 
+`markless.inlineCodeStyle` sets the look: `outset` (a 3D border, the default) or `flat` (a background in the theme's code block color, `textCodeBlock.background`, which can be changed in `workbench.colorCustomizations`).
+
 # **Code blocks**
 
 ![](assets/code-block.jpg)

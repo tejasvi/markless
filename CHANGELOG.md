@@ -2,6 +2,10 @@
 
 <!-- Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file. -->
 
+## [Unreleased]
+
+- `markless.inlineCodeStyle` makes inline code `flat`, with the code block background, instead of an `outset` border
+
 ## [1.1.0]
 
 - Code blocks get a background, their fences are hidden and the language is shown (#6)
