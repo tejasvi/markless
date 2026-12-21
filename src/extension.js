@@ -328,7 +328,10 @@ function bootstrap(removeImages) {
 			};
 		})()]],
 		["inlineCode", ["inlineCode", (() => {
-			const codeDecoration = createDecorationType({
+			const codeDecoration = createDecorationType(state.config.get("inlineCodeStyle") === "flat" ? {
+				backgroundColor: new vscode.ThemeColor("textCodeBlock.background"),
+				borderRadius: "3px",
+			} : {
 				// outline: "1px dotted"
 				border: "outset",
 				borderRadius: "5px",
