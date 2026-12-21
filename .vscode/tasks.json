@@ -7,7 +7,7 @@
 			"group": "build",
 			"problemMatcher": [],
 			"label": "build",
-			"detail": "npm run -S esbuild-base -- --sourcemap"
+			"detail": "node esbuild.js --sourcemap"
 		}
 	]
 }

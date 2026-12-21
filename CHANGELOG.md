@@ -2,6 +2,11 @@
 
 <!-- Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file. -->
 
+## [Unreleased]
+
+- Works in VS Code for the Web: [vscode.dev](https://vscode.dev) and [github.dev](https://github.dev)
+- Image previews work there too, and in other file systems that VS Code does not show images from
+
 ## [1.2.0]
 
 - `markless.inlineCodeStyle` makes inline code `flat`, with the code block background, instead of an `outset` border

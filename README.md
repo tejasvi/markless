@@ -5,7 +5,7 @@
 Inspired by Typora<sup>[diff](#differences)</sup>
 </div>
 
-Preview markdown inline and extend the capabilities through existing VS Code extensions.
+Preview markdown inline and extend the capabilities through existing VS Code extensions. Works in VS Code and in VS Code for the Web ([vscode.dev](https://vscode.dev), [github.dev](https://github.dev)).
 
 <details>
 

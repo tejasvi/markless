@@ -1,8 +1,9 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 
-const fixtures = path.resolve(__dirname, '../fixtures');
+// test/runTest.js opens test/fixtures as the workspace folder. Uris, not paths, so that the tests
+// also run in the web worker extension host.
+const fixture = file => vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, file);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const global = vscode.ConfigurationTarget.Global;
 
@@ -66,7 +67,7 @@ suite('Markless', () => {
 		/** @type {vscode.TextDocument} */
 		let document;
 		suiteSetup(async () => {
-			document = await vscode.workspace.openTextDocument(path.join(fixtures, 'notes/sub/issues.md'));
+			document = await vscode.workspace.openTextDocument(fixture('notes/sub/issues.md'));
 			await show(document);
 		});
 
@@ -131,17 +132,33 @@ suite('Markless', () => {
 				assert.strictEqual(body.baseUri.toString(), document.uri.toString());
 				// VS Code resolves the relative path against baseUri without decoding it
 				const src = /\]\(<([^>]*)>\)/.exec(body.value)[1];
-				assert.strictEqual(vscode.Uri.joinPath(document.uri, '..', src).fsPath, path.join(fixtures, file));
+				assert.strictEqual(vscode.Uri.joinPath(document.uri, '..', src).toString(), fixture(file).toString());
 			}
 		});
 
 		test('image urls', () => {
 			const uri = document.uri;
-			assert.strictEqual(api.urlToUri('../../images/pic.png', uri).fsPath, path.join(fixtures, 'images/pic.png'));
-			assert.strictEqual(api.urlToUri('/images/pic.png', uri).fsPath, path.join(fixtures, 'images/pic.png'));
-			assert.strictEqual(api.urlToUri('a%20b.png', uri).fsPath, path.join(fixtures, 'notes/sub/a b.png'));
+			assert.strictEqual(api.urlToUri('../../images/pic.png', uri).toString(), fixture('images/pic.png').toString());
+			assert.strictEqual(api.urlToUri('/images/pic.png', uri).toString(), fixture('images/pic.png').toString());
+			assert.strictEqual(api.urlToUri('a%20b.png', uri).toString(), fixture('notes/sub/a b.png').toString());
 			assert.strictEqual(api.urlToUri('https://example.com/a.png?x=1', uri).toString(true), 'https://example.com/a.png?x=1');
 			assert.strictEqual(api.urlToUri('C:\\images\\a.png', uri).toString(), 'file:///c%3A/images/a.png');
+		});
+
+		test('images that VS Code cannot load from their uri are embedded (github.dev, vscode.dev)', async () => {
+			const uri = document.uri;
+			assert.strictEqual(api.imageToEmbed('../../images/pic.png', uri), undefined);
+			assert.strictEqual(api.imageToEmbed('https://example.com/a.png', uri), undefined);
+			assert.strictEqual(api.imageToEmbed('vscode-vfs://github/tejasvi/markless/images/pic.png', uri).scheme, 'vscode-vfs');
+			assert.strictEqual(api.imageToEmbed('vscode-vfs://github/tejasvi/markless/notes.txt', uri), undefined);
+			// Read through the file system API, which works the same for any file system
+			const file = fixture('images/pic.png');
+			const markdown = await api.embeddedImageMarkdown('../../images/pic.png', uri, 'inlinePreview', file);
+			const embedded = atob(/\(data:image\/png;base64,([^)]*)\)/.exec(markdown.value)[1]);
+			const bytes = await vscode.workspace.fs.readFile(file);
+			assert.ok(embedded.length === bytes.length && bytes.every((byte, i) => embedded.charCodeAt(i) === byte));
+			assert.ok(markdown.value.endsWith('](<../../images/pic.png>)'), 'links to the file');
+			assert.strictEqual(markdown.baseUri.toString(), uri.toString());
 		});
 
 		test('mermaid diagrams (#10)', async () => {
@@ -161,7 +178,7 @@ suite('Markless', () => {
 		/** @type {vscode.TextDocument} */
 		let document;
 		suiteSetup(async () => {
-			document = await vscode.workspace.openTextDocument(path.join(fixtures, 'edge-cases.md'));
+			document = await vscode.workspace.openTextDocument(fixture('edge-cases.md'));
 			await show(document);
 		});
 		const threads = () => [...api.imageThreadMap.get(document.uri.toString()).values()].flat();
@@ -218,7 +235,7 @@ suite('Markless', () => {
 	});
 
 	test('mermaid diagrams with html in labels, and errors (#10)', async () => {
-		const document = await vscode.workspace.openTextDocument(path.join(fixtures, 'mermaid.md'));
+		const document = await vscode.workspace.openTextDocument(fixture('mermaid.md'));
 		await show(document);
 		for (const [start, end] of [[2, 5], [9, 15], [17, 27], [29, 32]]) {
 			await waitFor(() => sliced(document, start, end), `the diagram on lines ${start}-${end}`, 30000);
@@ -286,7 +303,7 @@ suite('Markless', () => {
 	});
 
 	test('line height follows the editor settings (#13, #18)', async () => {
-		assert.strictEqual(api.getLineHeight(0, 14), process.platform === 'darwin' ? 21 : 19);
+		assert.strictEqual(api.getLineHeight(0, 14), api.isMacintosh ? 21 : 19);
 		assert.strictEqual(api.getLineHeight(1.5, 14), 21);
 		assert.strictEqual(api.getLineHeight(30, 14), 30);
 		assert.strictEqual(api.getLineHeight(0, 4), 8);

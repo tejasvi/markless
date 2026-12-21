@@ -15,6 +15,17 @@
 			]
 		},
 		{
+			"name": "Run Web Extension",
+			"type": "extensionHost",
+			"debugWebWorkerHost": true,
+			"preLaunchTask": "build",
+			"request": "launch",
+			"args": [
+				"--extensionDevelopmentPath=${workspaceFolder}",
+				"--extensionDevelopmentKind=web"
+			]
+		},
+		{
 			"name": "Extension Tests",
 			"type": "extensionHost",
 			"preLaunchTask": "build",

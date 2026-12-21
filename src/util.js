@@ -1,6 +1,20 @@
 const vscode = require('vscode');
-const fs = require('fs');
 const path = require('path');
+
+// The web worker extension host of VS Code for the Web has no Node.js modules. esbuild.js gives
+// the web build a browser version of `path`; `fs` is only used where it exists.
+let fs;
+try {
+    fs = require('fs');
+} catch {
+    fs = undefined;
+}
+
+// Like VS Code: the platform in Node.js, the user agent in the browser. Node.js 21 also has a
+// navigator, so it is only asked outside Node.js.
+const isMacintosh = typeof process === "object" && process.versions && process.versions.node
+    ? process.platform === "darwin"
+    : /Macintosh/.test((globalThis.navigator && globalThis.navigator.userAgent) || "");
 
 /**
  * Url in the destination of a markdown link or image: `[text](url "title")`.
@@ -42,7 +56,7 @@ function parseImgTag(tag) {
 
 function enableHoverImage(context) {
     context.subscriptions.push(vscode.languages.registerHoverProvider('markdown', {
-        provideHover: (document, position) => {
+        provideHover: async (document, position) => {
             if (!vscode.workspace.getConfiguration("markless").get("hoverImage")) return;
             const line = document.lineAt(position).text;
             // console.log("HHOOVVEERR: ", line);
@@ -61,7 +75,13 @@ function enableHoverImage(context) {
                         url = definitions.get(normalizeLabel(match[4] || match[2]));
                     }
                     if (!url) continue;
-                    const markdown = image || match[1].length == 1 ? imageMarkdown(url, document.uri, "hoverPreview") : linkMarkdown(url, document.uri);
+                    let markdown;
+                    if (image || match[1].length == 1) {
+                        const embed = imageToEmbed(url, document.uri);
+                        markdown = (embed && await embeddedImageMarkdown(url, document.uri, "hoverPreview", embed)) || imageMarkdown(url, document.uri, "hoverPreview");
+                    } else {
+                        markdown = linkMarkdown(url, document.uri);
+                    }
                     if (markdown) {
                         return new vscode.Hover(markdown, range);
                     }
@@ -199,7 +219,8 @@ function getBaseUri(documentUri) {
 /**
  * Resolve an image or link url like the built-in markdown preview: relative paths against the
  * folder of the markdown file and paths starting with `/` against its workspace folder (or the
- * file system root when the file only exists there). Returns undefined for invalid urls.
+ * file system root when the file only exists there, which only Node.js can check: VS Code for the
+ * Web opens local folders through the browser). Returns undefined for invalid urls.
  * @param {string} url
  * @param {vscode.Uri} [documentUri]
  * @returns {vscode.Uri | undefined}
@@ -220,7 +241,7 @@ function urlToUri(url, documentUri) {
         if (filePath.startsWith("/")) {
             if (workspaceFolder) {
                 const inFolder = vscode.Uri.joinPath(workspaceFolder.uri, filePath);
-                if (inFolder.scheme !== "file" || fs.existsSync(inFolder.fsPath) || !fs.existsSync(filePath)) {
+                if (inFolder.scheme !== "file" || !fs || fs.existsSync(inFolder.fsPath) || !fs.existsSync(filePath)) {
                     return inFolder;
                 }
             }
@@ -286,8 +307,58 @@ function linkMarkdown(url, documentUri) {
 }
 
 
+/**
+ * Without Buffer, which the browser does not have: btoa takes a string of bytes. Chunks keep the
+ * argument list of fromCharCode short.
+ * @param {Uint8Array} bytes
+ */
+function base64(bytes) {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+}
+
+const imageTypes = { apng: "image/apng", avif: "image/avif", bmp: "image/bmp", gif: "image/gif", ico: "image/x-icon", jpeg: "image/jpeg", jpg: "image/jpeg", png: "image/png", svg: "image/svg+xml", webp: "image/webp" };
+const imageType = uri => imageTypes[((/\.([a-z0-9]+)$/i.exec(uri.path) || [])[1] || "").toLowerCase()];
+
+/**
+ * Uri of the image at `url` if VS Code cannot show it from there, or undefined. VS Code loads
+ * images over http(s), from data: and remote uris and, on the desktop, from files. Others, such as
+ * the virtual file systems of github.dev and vscode.dev or its local folders, are read through
+ * the file system API and embedded (embeddedImageMarkdown).
+ * @param {string} url
+ * @param {vscode.Uri} documentUri
+ */
+function imageToEmbed(url, documentUri) {
+    const uri = urlToUri(url, documentUri);
+    if (!uri || ["http", "https", "data", "vscode-remote"].includes(uri.scheme)) return;
+    if (uri.scheme === "file" && vscode.env.uiKind === vscode.UIKind.Desktop) return;
+    return imageType(uri) ? uri : undefined;
+}
+
+/**
+ * imageMarkdown with the image read from `uri` (from imageToEmbed) and embedded, or undefined if
+ * it cannot be read.
+ * @param {string} url
+ * @param {vscode.Uri} documentUri
+ * @param {string} alt
+ * @param {vscode.Uri} uri
+ */
+async function embeddedImageMarkdown(url, documentUri, alt, uri) {
+    try {
+        const data = `data:${imageType(uri)};base64,${base64(await vscode.workspace.fs.readFile(uri))}`;
+        const markdown = new vscode.MarkdownString(`[![${alt}](${data})](${markdownDestination(url, documentUri)})`);
+        markdown.baseUri = getBaseUri(documentUri);
+        return markdown;
+    } catch {
+        return undefined;
+    }
+}
+
 function svgToUri(svg) {
-    return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+    return `data:image/svg+xml;base64,${base64(new TextEncoder().encode(svg))}`;
 }
 
 function htmlToSvg(height, width, html, css) {
@@ -329,4 +400,4 @@ const nodeToHtml = (() => {
     });
 })();
 
-module.exports = { DefaultMap, memoize, urlToUri, imageMarkdown, cleanUrl, tagRegEx, parseImgTag, svgToUri, htmlToSvg, parser, nodeToHtml, texToSvg, enableHoverImage };
+module.exports = { DefaultMap, memoize, isMacintosh, urlToUri, imageMarkdown, imageToEmbed, embeddedImageMarkdown, cleanUrl, tagRegEx, parseImgTag, svgToUri, htmlToSvg, parser, nodeToHtml, texToSvg, enableHoverImage };

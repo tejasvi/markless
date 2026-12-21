@@ -2,7 +2,7 @@ const vscode = require('vscode');
 const { hiddenText, hideDecoration, transparentDecoration, getUrlDecoration, getImageDecorations, hasImageDecorations, createDecorationType, disposeDecorationTypes, imageCount } = require('./common-decorations');
 const { moveUrlsToDefinitions, closingBracket } = require('./references');
 const { state } = require('./state');
-const { memoize, nodeToHtml, svgToUri, htmlToSvg, texToSvg, enableHoverImage, urlToUri, tagRegEx, parseImgTag } = require('./util');
+const { memoize, isMacintosh, nodeToHtml, svgToUri, htmlToSvg, texToSvg, enableHoverImage, urlToUri, imageToEmbed, embeddedImageMarkdown, tagRegEx, parseImgTag } = require('./util');
 const { triggerUpdateDecorations, addDecoration, addDecorationRange, posToRange, clearDecorations, removeInlineImages, imageThreadMap } = require('./runner');
 const { toString } = require('mdast-util-to-string');
 const { registerMermaidRenderer, renderMermaid } = require('./mermaid');
@@ -109,7 +109,7 @@ function toggle() {
 // BareFontInfo._create in https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/fontInfo.ts
 function getLineHeight(lineHeight, fontSize) {
     if (lineHeight === 0) {
-        lineHeight = (process.platform == "darwin" ? 1.5 : 1.35) * fontSize;
+        lineHeight = (isMacintosh ? 1.5 : 1.35) * fontSize;
     } else if (lineHeight < 8) {
         lineHeight = lineHeight * fontSize;
     }
@@ -608,7 +608,7 @@ function activate(context) {
 	}, null, context.subscriptions)
 
 	if (context.extensionMode === vscode.ExtensionMode.Test) {
-		return { state, hideDecoration, imageThreadMap, getLineHeight, urlToUri, imageCount };
+		return { state, hideDecoration, imageThreadMap, getLineHeight, isMacintosh, urlToUri, imageToEmbed, embeddedImageMarkdown, imageCount };
 	}
 }
 

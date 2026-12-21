@@ -3,7 +3,7 @@ const globals = require("globals");
 
 module.exports = [
 	{
-		ignores: ["out/**", "node_modules/**", ".vscode-test/**"],
+		ignores: ["out/**", "test/out/**", "node_modules/**", ".vscode-test/**"],
 	},
 	js.configs.recommended,
 	{

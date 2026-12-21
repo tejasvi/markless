@@ -1,5 +1,5 @@
 const { state } = require('./state');
-const { parser, imageMarkdown, DefaultMap } = require('./util');
+const { parser, imageMarkdown, imageToEmbed, embeddedImageMarkdown, DefaultMap } = require('./util');
 const { getDefinitions } = require('./parser');
 const { getBlockStarts, getParseRange } = require('./parse-range');
 const { disposeUnusedImages, isImageDecoration } = require('./common-decorations');
@@ -37,7 +37,15 @@ const { addInlineImages, removeInlineImages, imageThreadMap } = (() => {
                     thread.range = matchRange;
                 }
             } else {
-                thread = state.commentController.createCommentThread(documentUri, matchRange, [new ImageComment(body)]);
+                // An image that VS Code cannot load from its uri is shown once it has been read
+                const embed = imageToEmbed(url, documentUri);
+                const created = state.commentController.createCommentThread(documentUri, matchRange, [new ImageComment(embed ? new vscode.MarkdownString() : body)]);
+                if (embed) {
+                    embeddedImageMarkdown(url, documentUri, "inlinePreview", embed).then(markdown => {
+                        created.comments = [new ImageComment(markdown || body)];
+                    });
+                }
+                thread = created;
                 thread.canReply = false;
                 if (state.autoImagePreview) {
                     thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded;

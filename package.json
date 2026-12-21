@@ -38,6 +38,7 @@
 		"onLanguage:markdown"
 	],
 	"main": "./out/main.js",
+	"browser": "./out/web.js",
 	"contributes": {
 		"viewsContainers": {
 			"activitybar": [
@@ -247,10 +248,9 @@
 		"lint": "eslint src test",
 		"pretest": "npm run lint && npm run esbuild",
 		"test": "mocha --ui tdd test/unit && node ./test/runTest.js",
-		"vscode:prepublish": "npm run -S esbuild-base -- --minify",
-		"esbuild-base": "node -e \"require('fs').mkdirSync('out',{recursive:true});require('fs').copyFileSync(require.resolve('mermaid/dist/mermaid.min.js'),'out/mermaid.min.js')\" && esbuild ./src/extension.js --bundle --outfile=out/main.js --external:vscode --format=cjs --platform=node --target=node18",
-		"esbuild": "npm run -S esbuild-base -- --sourcemap",
-		"esbuild-watch": "npm run -S esbuild-base -- --sourcemap --watch",
+		"vscode:prepublish": "node esbuild.js --minify",
+		"esbuild": "node esbuild.js --sourcemap",
+		"esbuild-watch": "node esbuild.js --sourcemap --watch",
 		"package": "vsce package --no-dependencies"
 	},
 	"devDependencies": {
@@ -263,7 +263,8 @@
 		"esbuild": "^0.28.2",
 		"eslint": "^10.13.0",
 		"globals": "^17.13.0",
-		"mocha": "^12.0.3"
+		"mocha": "^12.0.3",
+		"path-browserify": "^1.0.1"
 	},
 	"__metadata": {
 		"id": "31b769d3-ba13-4af3-a7e8-5257e0df28b1",

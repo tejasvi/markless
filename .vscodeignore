@@ -3,6 +3,7 @@
 test/**
 src/**
 eslint.config.js
+esbuild.js
 .gitignore
 .yarnrc
 vsc-extension-quickstart.md
